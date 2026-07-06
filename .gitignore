@@ -1,0 +1,17 @@
+# secrets — 絶対にコミットしない
+client_secret*.json
+*.token
+*.refresh_token
+.env
+
+# ローカル検証の出力
+_local_out/
+
+# ローカル検証の状態（keep.dump() にマスタートークンを含むため絶対にコミットしない）
+_local_state/
+
+# python
+__pycache__/
+*.pyc
+.venv/
+venv/
