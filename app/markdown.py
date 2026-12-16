@@ -1,6 +1,7 @@
 """KeepNote を Obsidian 向け Markdown へ変換する（純粋関数・I/O 無し・gkeepapi 非依存）。"""
 from __future__ import annotations
 
+import json
 import re
 import unicodedata
 from typing import Sequence
@@ -39,7 +40,7 @@ def _frontmatter(note: KeepNote) -> str:
     tags = ", ".join(_yaml_str(label) for label in note.labels)
     lines = [
         "---",
-        f"title: {_yaml_str(note.title)}",
+        f"title: {_yaml_str(_one_line(note.title))}",
         f"created: {_iso(note.created)}",
         f"updated: {_iso(note.updated)}",
         f"keep_id: {note.id}",
@@ -60,9 +61,21 @@ def _body(note: KeepNote) -> str:
     return note.text or ""
 
 
+def _one_line(s: str) -> str:
+    """改行を半角空白に置き換えて1行にする。空行と、各行の前後の空白は捨てる。
+
+    Keep のタイトルには、貼り付けた文字列の改行が残ることがある。
+    """
+    lines = (line.strip() for line in (s or "").splitlines())
+    return " ".join(line for line in lines if line)
+
+
 def _yaml_str(s: str) -> str:
-    escaped = (s or "").replace("\\", "\\\\").replace('"', '\\"')
-    return f'"{escaped}"'
+    """YAML の二重引用符の文字列にする。改行などの制御文字はエスケープする。
+
+    JSON の文字列は YAML としても正しい。keep-triage は title と tags を JSON として読む。
+    """
+    return json.dumps(s or "", ensure_ascii=False)
 
 
 def _iso(dt) -> str:

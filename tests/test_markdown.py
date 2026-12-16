@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import datetime
+import json
 import pathlib
 import sys
 
@@ -63,6 +64,32 @@ def test_yaml_escaping():
     note = KeepNote(id="x", title='quote " and : colon')
     md = markdown.note_to_markdown(note)
     assert 'title: "quote \\" and : colon"' in md
+
+
+def _title_line(title: str) -> str:
+    """frontmatter の2行目（title の行）を返す。title が複数行に割れていれば失敗する。"""
+    lines = markdown.note_to_markdown(KeepNote(id="x", title=title)).split("\n")
+    assert lines[1].startswith("title: ") and lines[2].startswith("created: "), lines[:4]
+    return lines[1]
+
+
+def test_title_newline_is_removed():
+    # 先頭の改行で title が2行に割れ、keep-triage が読めなくなった（work-371）
+    assert _title_line("\n大阪の日帰り温泉") == 'title: "大阪の日帰り温泉"'
+    assert _title_line("1行目\r\n 2行目\n\n3行目\n") == 'title: "1行目 2行目 3行目"'
+    assert _title_line("a\u2028b\x85c") == 'title: "a b c"'
+    assert _title_line("\n") == 'title: ""'
+    # 改行以外の空白（全角空白など）は変えない
+    assert _title_line("全角　空白  2つ") == 'title: "全角　空白  2つ"'
+
+
+def test_frontmatter_strings_are_json():
+    # keep-triage は title と tags を JSON として読む
+    title = 'タブ\t と \\ と " と \x07'
+    assert json.loads(_title_line(title)[len("title: "):]) == title
+    md = markdown.note_to_markdown(KeepNote(id="x", title="t", labels=["a\nb", 'c"d']))
+    tags = next(line for line in md.split("\n") if line.startswith("tags: "))
+    assert json.loads(tags[len("tags: "):]) == ["a\nb", 'c"d']
 
 
 def test_filename_sanitize():
